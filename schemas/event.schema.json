@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://openreality.example/schemas/event.schema.json",
+  "title": "OpenReality Interaction Event",
+  "description": "所有输入模块（语音、手势、指向、Wi-Fi 感知、文本）输出的统一事件格式。草案 v0.1。",
+  "type": "object",
+  "required": ["type", "source", "payload"],
+  "properties": {
+    "id": {"type": "string"},
+    "ts": {"type": "number", "description": "Unix 时间戳（秒）"},
+    "type": {
+      "type": "string",
+      "enum": ["text.command", "voice.partial", "voice.final", "gesture.event", "pointer.update",
+               "gaze.update", "presence.update", "activity.update", "system.estop", "device.state"]
+    },
+    "source": {"type": "string", "description": "产生事件的模块或设备，如 cli、web、webcam-hand、esp32-csi-01"},
+    "principal": {"type": "string", "default": "local_user", "description": "发起者身份，用于权限判断"},
+    "confidence": {"type": "number", "minimum": 0, "maximum": 1},
+    "payload": {"type": "object"}
+  }
+}

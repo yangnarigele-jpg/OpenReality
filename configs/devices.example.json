@@ -1,0 +1,53 @@
+{
+  "rooms": [
+    {"id": "living_room", "name": "客厅", "aliases": ["客厅", "大厅", "living room", "livingroom", "lounge"]},
+    {"id": "bedroom", "name": "卧室", "aliases": ["卧室", "bedroom"]},
+    {"id": "kitchen", "name": "厨房", "aliases": ["厨房", "kitchen"]},
+    {"id": "study", "name": "书房", "aliases": ["书房", "study", "office"]}
+  ],
+  "devices": [
+    {
+      "id": "light.living_room_main", "name": "客厅主灯", "room": "living_room", "kind": "light",
+      "aliases": ["客厅灯", "客厅主灯", "客厅的灯", "living room light"],
+      "capabilities": ["on_off", "brightness", "color"], "critical": false,
+      "position": {"x": 0.25, "y": 0.25},
+      "binding": {"adapter": "simulator", "ref": "light.living_room_main"}
+    },
+    {
+      "id": "light.bedroom_main", "name": "卧室灯", "room": "bedroom", "kind": "light",
+      "aliases": ["卧室灯", "卧室的灯", "bedroom light"],
+      "capabilities": ["on_off", "brightness", "color"], "critical": false,
+      "position": {"x": 0.75, "y": 0.25},
+      "binding": {"adapter": "simulator", "ref": "light.bedroom_main"}
+    },
+    {
+      "id": "light.kitchen_strip", "name": "厨房灯带", "room": "kitchen", "kind": "light_strip",
+      "aliases": ["厨房灯", "厨房灯带", "厨房的灯", "kitchen light"],
+      "capabilities": ["on_off", "brightness", "color", "effect"], "critical": false,
+      "position": {"x": 0.25, "y": 0.75},
+      "binding": {"adapter": "simulator", "ref": "light.kitchen_strip"}
+    },
+    {
+      "id": "light.study_desk", "name": "书房台灯", "room": "study", "kind": "light",
+      "aliases": ["书房灯", "书房台灯", "书房的灯", "study light"],
+      "capabilities": ["on_off", "brightness"], "critical": false,
+      "position": {"x": 0.75, "y": 0.75},
+      "binding": {"adapter": "simulator", "ref": "light.study_desk"}
+    },
+    {
+      "id": "speaker.living_room", "name": "客厅音箱", "room": "living_room", "kind": "speaker",
+      "aliases": ["音箱", "音响", "客厅音箱", "speaker"],
+      "capabilities": ["volume"], "critical": false,
+      "position": {"x": 0.4, "y": 0.3},
+      "binding": {"adapter": "simulator", "ref": "speaker.living_room"}
+    },
+    {
+      "id": "lock.front_door", "name": "入户门锁", "room": null, "kind": "lock",
+      "aliases": ["门锁", "入户门", "大门锁", "door lock", "front door"],
+      "capabilities": ["lock"], "critical": true,
+      "position": null,
+      "binding": {"adapter": "simulator", "ref": "lock.front_door"}
+    }
+  ],
+  "orb": {"home": "light.living_room_main"}
+}

@@ -1,0 +1,13 @@
+{
+  "principals": {
+    "local_user": {"allow": ["*"], "deny": []},
+    "guest": {"allow": ["light.*", "speaker.*", "orb.*", "query.*"], "deny": ["lock.*"]}
+  },
+  "confirm_critical": true,
+  "confirmation_timeout_s": 30,
+  "sensing": {
+    "wifi_csi_presence_enabled": false,
+    "require_explicit_consent": true,
+    "comment": "场景 C：Wi-Fi 感知默认关闭，只有在住户明确授权后才开启；原始 CSI 不上传云端。"
+  }
+}

@@ -1,0 +1,26 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "openreality"
+version = "0.1.0"
+description = "OpenReality — Open-Source Spatial Interaction System. The World Is The Interface."
+readme = "README.md"
+license = { text = "Apache-2.0" }
+requires-python = ">=3.11"
+authors = [{ name = "OpenReality contributors" }]
+keywords = ["spatial-interaction", "smart-home", "gesture", "wifi-csi", "ar", "voice"]
+dependencies = []  # Phase 1 骨架仅使用 Python 标准库
+
+[project.optional-dependencies]
+dev = ["pytest>=8"]
+
+[project.scripts]
+openreality = "openreality.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+openreality = ["web/*"]

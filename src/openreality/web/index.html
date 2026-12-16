@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>OpenReality 桌面演示 — 场景 A 替代路径</title>
+<style>
+  body { font-family: system-ui, sans-serif; margin: 0; background: #111; color: #eee; display: flex; gap: 16px; padding: 16px; }
+  #stage { position: relative; width: 640px; height: 640px; background: #1c1c22; border: 1px solid #333; flex: none; }
+  canvas { position: absolute; left: 0; top: 0; }
+  #panel { flex: 1; min-width: 320px; }
+  input[type=text] { width: 70%; padding: 6px; font-size: 15px; }
+  button { padding: 6px 10px; margin: 2px; }
+  #log { white-space: pre-wrap; background: #181818; padding: 8px; height: 300px; overflow: auto; font-size: 13px; }
+  video { width: 240px; transform: scaleX(-1); background: #000; }
+  .hint { color: #aaa; font-size: 13px; }
+</style>
+</head>
+<body>
+<div id="stage"><canvas id="cv" width="640" height="640"></canvas></div>
+<div id="panel">
+  <h2>OpenReality · 场景 A 桌面替代演示</h2>
+  <p class="hint">没有 AR 眼镜时：屏幕俯视平面图代替 AR 叠加；鼠标或电脑摄像头手部追踪代替手势。
+  操作：① 点击光球或说「抓起光球」；② 把鼠标/食指移到目标位置作为「指向」；③ 输入或说出「把它扔到那边」。</p>
+  <div>
+    <input id="cmd" type="text" placeholder="例如：打开客厅灯 / 把它扔到那边 / 把它扔到厨房">
+    <button id="send">发送</button>
+    <button id="mic">🎤 语音（浏览器识别，可能联网）</button>
+  </div>
+  <div>
+    <button data-t="打开客厅灯">打开客厅灯</button>
+    <button data-t="抓起光球">抓起光球</button>
+    <button data-t="把它扔到那边">把它扔到那边</button>
+    <button data-t="把它扔到厨房">把它扔到厨房</button>
+    <button data-t="紧急停止">紧急停止</button>
+    <button data-t="解除急停">解除急停</button>
+  </div>
+  <div>
+    <button id="cam">启用摄像头手势（MediaPipe，需联网加载模型）</button>
+    <video id="video" autoplay playsinline muted></video>
+    <span id="camstatus" class="hint"></span>
+  </div>
+  <h3>日志</h3>
+  <div id="log"></div>
+</div>
+<script>
+const cv = document.getElementById('cv'), ctx = cv.getContext('2d');
+const W = cv.width, H = cv.height;
+let state = null, mouse = null, orbAnim = null, grabbed = false;
+const COLOR = {red:'#f44', orange:'#f90', yellow:'#fd3', green:'#3c3', blue:'#48f', purple:'#a4f', pink:'#f7a', white:'#fff', warm:'#ffd9a0'};
+
+function log(s){ const l=document.getElementById('log'); l.textContent = new Date().toLocaleTimeString()+' '+s+'\n'+l.textContent; }
+async function api(path, body){
+  const opt = body ? {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body)} : {};
+  const r = await fetch(path, opt); return r.json();
+}
+async function refresh(){ state = await api('/api/state'); }
+function handleResult(res){
+  if (res.reply) log('→ ' + res.reply);
+  for (const e of (res.effects||[])) {
+    if (e.type === 'orb.transfer' && e.from.position && e.to.position) {
+      orbAnim = {from:e.from.position, to:e.to.position, t0: performance.now(), dur: e.duration_ms || 1200};
+    }
+    if (e.type === 'orb.grabbed') grabbed = true;
+    if (e.type === 'orb.released') grabbed = false;
+  }
+  if (res.state) { state = res.state; grabbed = !!state.context.orb_grabbed_by; }
+}
+async function sendText(t){ if(!t.trim()) return; log('说：'+t); handleResult(await api('/api/command', {text:t})); }
+async function sendPointer(x, y, source){ await api('/api/event', {type:'pointer.update', source, payload:{x, y, source}}); }
+
+document.getElementById('send').onclick = () => { const i=document.getElementById('cmd'); sendText(i.value); i.value=''; };
+document.getElementById('cmd').addEventListener('keydown', e => { if (e.key==='Enter') document.getElementById('send').click(); });
+document.querySelectorAll('button[data-t]').forEach(b => b.onclick = () => sendText(b.dataset.t));
+
+function holderPos(){
+  if (!state) return null;
+  const d = state.devices.find(d => d.id === state.context.orb_holder);
+  return d ? d.position : null;
+}
+function draw(){
+  ctx.clearRect(0,0,W,H);
+  if (state) {
+    // rooms as quadrants
+    ctx.strokeStyle = '#333'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(W/2,0); ctx.lineTo(W/2,H); ctx.moveTo(0,H/2); ctx.lineTo(W,H/2); ctx.stroke();
+    const centers = {living_room:[0.25,0.08], bedroom:[0.75,0.08], kitchen:[0.25,0.58], study:[0.75,0.58]};
+    ctx.fillStyle = '#888'; ctx.font = '16px sans-serif';
+    for (const r of state.rooms) { const c = centers[r.id]; if (c) ctx.fillText(r.name, c[0]*W-16, c[1]*H); }
+    for (const d of state.devices) {
+      if (!d.position) continue;
+      const x = d.position.x*W, y = d.position.y*H;
+      const on = d.state && d.state.on;
+      ctx.beginPath(); ctx.arc(x, y, 26, 0, Math.PI*2);
+      ctx.fillStyle = on ? (COLOR[d.state.color] || '#ffd9a0') : (d.kind==='speaker' ? '#345' : '#333');
+      ctx.globalAlpha = on ? (0.35 + 0.65*(d.state.brightness ?? 100)/100) : 1;
+      ctx.fill(); ctx.globalAlpha = 1;
+      ctx.strokeStyle = '#666'; ctx.stroke();
+      ctx.fillStyle = '#ddd'; ctx.font = '13px sans-serif';
+      ctx.fillText(d.name + (on ? ' · 开 ' + (d.state.brightness ?? '') + '%' : ''), x-30, y+44);
+    }
+    // pointer
+    const p = state.context.pointer;
+    if (p && p.fresh) { ctx.strokeStyle = '#0ff'; ctx.beginPath(); ctx.arc(p.x*W, p.y*H, 10, 0, Math.PI*2); ctx.stroke(); }
+    // orb
+    let pos = holderPos();
+    if (orbAnim) {
+      const k = Math.min(1, (performance.now()-orbAnim.t0)/orbAnim.dur);
+      const e = 0.5 - 0.5*Math.cos(Math.PI*k);
+      pos = {x: orbAnim.from.x + (orbAnim.to.x-orbAnim.from.x)*e, y: orbAnim.from.y + (orbAnim.to.y-orbAnim.from.y)*e - 0.15*Math.sin(Math.PI*k)};
+      if (k >= 1) orbAnim = null;
+    }
+    if (pos) {
+      const x = pos.x*W, y = pos.y*H - 0;
+      const g = ctx.createRadialGradient(x, y, 2, x, y, grabbed ? 30 : 22);
+      g.addColorStop(0, '#fff'); g.addColorStop(0.4, '#9df'); g.addColorStop(1, 'rgba(80,160,255,0)');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, grabbed ? 30 : 22, 0, Math.PI*2); ctx.fill();
+    }
+    if (state.estop) { ctx.fillStyle = 'rgba(255,0,0,0.8)'; ctx.font='28px sans-serif'; ctx.fillText('紧急停止生效中', W/2-100, 30); }
+  }
+  requestAnimationFrame(draw);
+}
+
+// mouse: click orb = grab; move = pointing
+let lastSent = 0;
+cv.addEventListener('mousemove', e => {
+  const r = cv.getBoundingClientRect();
+  mouse = {x:(e.clientX-r.left)/W, y:(e.clientY-r.top)/H};
+  const now = Date.now();
+  if (now - lastSent > 250) { lastSent = now; sendPointer(mouse.x, mouse.y, 'mouse'); }
+});
+cv.addEventListener('click', async () => {
+  const pos = holderPos();
+  if (pos && mouse && Math.hypot((pos.x-mouse.x)*W, (pos.y-mouse.y)*H) < 40) {
+    handleResult(await api('/api/event', {type:'gesture.event', source:'mouse', payload:{gesture: grabbed ? 'release' : 'grab'}}));
+  }
+});
+
+// browser speech recognition (may use a cloud service depending on browser — not local-first)
+document.getElementById('mic').onclick = () => {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) { log('此浏览器不支持 Web Speech API'); return; }
+  const rec = new SR(); rec.lang = 'zh-CN';
+  rec.onresult = ev => { const t = ev.results[0][0].transcript; document.getElementById('cmd').value = t; sendText(t); };
+  rec.onerror = ev => log('语音识别错误：' + ev.error);
+  rec.start(); log('请说话…');
+};
+
+// optional webcam hand tracking via MediaPipe Tasks Vision (loaded from CDN)
+document.getElementById('cam').onclick = async () => {
+  const st = document.getElementById('camstatus');
+  try {
+    st.textContent = '加载 MediaPipe…';
+    const vision = await import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.mjs');
+    const fileset = await vision.FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm');
+    const hl = await vision.HandLandmarker.createFromOptions(fileset, {
+      baseOptions: { modelAssetPath: 'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task' },
+      numHands: 1, runningMode: 'VIDEO' });
+    const video = document.getElementById('video');
+    video.srcObject = await navigator.mediaDevices.getUserMedia({video:true});
+    st.textContent = '摄像头已启用：捏合=抓取，张开=释放，食指位置=指向';
+    let pinched = false, last = 0;
+    const loop = async () => {
+      if (video.currentTime > 0) {
+        const res = hl.detectForVideo(video, performance.now());
+        if (res.landmarks && res.landmarks.length) {
+          const lm = res.landmarks[0];
+          const tip = lm[8], thumb = lm[4];
+          const x = 1 - tip.x, y = tip.y; // mirrored
+          const pinch = Math.hypot(tip.x-thumb.x, tip.y-thumb.y) < 0.05;
+          const now = Date.now();
+          if (now - last > 200) { last = now; sendPointer(x, y, 'webcam-hand'); refresh(); }
+          if (pinch && !pinched) { pinched = true; handleResult(await api('/api/event', {type:'gesture.event', source:'webcam-hand', payload:{gesture:'grab'}})); }
+          if (!pinch && pinched) { pinched = false; handleResult(await api('/api/event', {type:'gesture.event', source:'webcam-hand', payload:{gesture:'release'}})); }
+        }
+      }
+      requestAnimationFrame(loop);
+    };
+    loop();
+  } catch (err) { st.textContent = '摄像头/模型加载失败：' + err; }
+};
+
+refresh(); setInterval(refresh, 1500); draw();
+</script>
+</body>
+</html>
